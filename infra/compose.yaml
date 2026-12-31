@@ -1,0 +1,69 @@
+name: group-run
+
+# Every port is bound to 127.0.0.1, so nothing is reachable from the network.
+services:
+  postgres:
+    image: timescale/timescaledb-ha:pg17.12-ts2.32.3
+    environment:
+      POSTGRES_USER: grouprun
+      POSTGRES_DB: grouprun
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run "make env" first}
+      TIMESCALEDB_TELEMETRY: "off"
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
+    volumes: ["pgdata:/home/postgres/pgdata"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "grouprun"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.8.6
+    # Never saved to disk: everything in Redis can be lost safely.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6380}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  app-api:
+    build:
+      context: ../server
+      args: { SERVICE: app-api }
+    environment: &service-env
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on: &needs-data
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/health"]
+      interval: 5s
+      start_period: 30s
+      retries: 10
+
+  live-gateway:
+    build:
+      context: ../server
+      args: { SERVICE: live-gateway }
+    environment: *service-env
+    depends_on: *needs-data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 5s
+      start_period: 30s
+      retries: 10
+
+  caddy:
+    image: caddy:2.11.9
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./caddy/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on:
+      app-api: { condition: service_healthy }
+      live-gateway: { condition: service_healthy }
+
+volumes:
+  pgdata:

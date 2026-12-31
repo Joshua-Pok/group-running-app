@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Fast checks before each commit. Turn on with "make setup".
+# Tests run in CI and with "make test".
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+secrets=$(grep -E '(^|/)\.env$|(^|/)key\.properties$|\.(jks|keystore|p8|p12|pem|mobileprovision)$' <<<"$staged" || true)
+if [ -n "$secrets" ]; then
+    echo "Blocked: these look like secrets:" >&2
+    echo "$secrets" >&2
+    exit 1
+fi
+
+if grep -qE '^server/.*\.(java|kts|toml)$' <<<"$staged"; then
+    echo "Java: checking format and compiling..."
+    (cd server && ./gradlew --quiet spotlessCheck testClasses) || {
+        echo "Java checks failed. For formatting, run: make format" >&2
+        exit 1
+    }
+fi
+
+if grep -qE '^app/.*(\.dart|pubspec\.(yaml|lock)|analysis_options\.yaml)$' <<<"$staged"; then
+    echo "Dart: checking format and linting..."
+    (cd app && dart format --output=none --set-exit-if-changed . && flutter analyze) || {
+        echo "Dart checks failed. For formatting, run: make format" >&2
+        exit 1
+    }
+fi

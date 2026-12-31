@@ -1,0 +1,30 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+.dart_tool/
+bin/
+out/
+
+# Secrets and signing keys
+.env
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+key.properties
+
+# Map data
+*.osm.pbf
+infra/graphhopper/data/
+
+# Editors
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store

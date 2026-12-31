@@ -1,0 +1,30 @@
+server:
+  port: 8081
+  shutdown: graceful
+
+spring:
+  application:
+    name: app-api
+  config:
+    # Local runs read the same settings file as Docker Compose.
+    import: "optional:file:../../infra/.env[.properties]"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/grouprun
+    username: grouprun
+    password: ${POSTGRES_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      connect-timeout: 2s
+      timeout: 2s
+
+management:
+  endpoints:
+    web:
+      base-path: /api
+      exposure:
+        include: health

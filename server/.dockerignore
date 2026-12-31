@@ -1,0 +1,3 @@
+*
+!app-api/build/libs/app.jar
+!live-gateway/build/libs/app.jar
